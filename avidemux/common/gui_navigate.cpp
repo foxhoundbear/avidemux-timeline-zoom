@@ -37,6 +37,7 @@
 
 static ADMCountdown  NaggingCountDown(5000); // Wait 5 sec before nagging again for cannot seek
 static void A_timedError(bool *first, const char *s);
+static bool GUI_SeekByKeyFrames(int count);
 
 extern uint8_t DIA_gotoTime(uint32_t *hh, uint32_t *mm, uint32_t *ss,uint32_t *ms);
 extern void A_setHDRConfig(void);
@@ -229,11 +230,11 @@ static int ignore_change=0;
       case ACT_PreviousFrame:
         GUI_PrevFrame();
         break;
-    case ACT_Forward1Mn:
-          GUI_SeekByTime(60*1000LL*1000LL);
+    case ACT_Forward1Mn: // local change: jump 5 keyframes instead of one minute
+          GUI_SeekByKeyFrames(5);
           break;
         case ACT_Back1Mn:
-          GUI_SeekByTime(-60*1000LL*1000LL);
+          GUI_SeekByKeyFrames(-5);
           break;        
       case ACT_Forward4Seconds:
         GUI_SeekByTime(4000000LL);
@@ -383,6 +384,35 @@ bool GUI_NextKeyFrame(void)
     return true;
 }
 
+/**
+    \fn GUI_SeekByKeyFrames
+    \brief Jump |count| keyframes forward (count>0) or backward (count<0).
+           Walks the index only, then does a single seek, so it costs the
+           same as stepping one keyframe. Stops early at the start/end.
+*/
+static bool GUI_SeekByKeyFrames(int count)
+{
+    if (playing)
+        return false;
+    if (!avifileinfo || !count)
+        return false;
+    uint64_t pts = admPreview::getCurrentPts();
+    uint64_t target = pts;
+    int steps = (count > 0) ? count : -count;
+    int done = 0;
+    for (int i = 0; i < steps; i++)
+    {
+        uint64_t tmp = target;
+        bool ok = (count > 0) ? video_body->getNKFramePTS(&tmp) : video_body->getPKFramePTS(&tmp);
+        if (!ok)
+            break;
+        target = tmp;
+        done++;
+    }
+    if (!done)
+        return false;
+    return GUI_GoToKFrameTime(target);
+}
 /**
     \fn GUI_GoToKFrameTime
     \brief Go to keyframe at given exact time

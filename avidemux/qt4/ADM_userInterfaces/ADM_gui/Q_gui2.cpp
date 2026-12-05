@@ -28,6 +28,8 @@
 #   include <QScreen>
 #endif
 #include <QClipboard>
+#include <QShortcut>
+#include <QKeySequence>
 #ifdef USE_CUSTOM_TIME_DISPLAY_FONT
 #   include <QFontDatabase>
 #endif
@@ -116,6 +118,10 @@ static void setupMenus(void);
 static int shiftKeyHeld=0;
 static int ctrlKeyHeld=0;
 static ADM_mwNavSlider *slider=NULL;
+// Timeline zoom support
+static uint64_t navLastCurrentTime=0;  // exact playhead time from UI_setCurrentTime
+static QString  navTotalTimeText;      // "/ hh:mm:ss.mmm" without the zoom suffix
+static void UI_updateTimelineZoomLabel(void);
 static int _upd_in_progres=0;
 bool     ADM_ve6_getEncoderInfo(int filter, const char **name, uint32_t *major,uint32_t *minor,uint32_t *patch);
 uint32_t ADM_ve6_getNbEncoders(void);
@@ -675,6 +681,19 @@ MainWindow::MainWindow(const vector<IScriptEngine*>& scriptEngines) : _scriptEng
     connect( slider,SIGNAL(sliderReleased()),this,SLOT(sliderReleased()));
         connect( slider,SIGNAL(sliderPressed()),this,SLOT(sliderPressed()));
         connect( qslider,SIGNAL(sliderAction(int)),this,SLOT(sliderWheel(int)));
+    // Timeline zoom: = / + zoom in, - zoom out, \ whole video, Option(Alt)+wheel over the slider
+    connect( qslider, &ADM_mwNavSlider::zoomChanged, this, [](){ UI_updateTimelineZoomLabel(); });
+    {
+        QShortcut *sc;
+        sc = new QShortcut(QKeySequence(Qt::Key_Equal), this);
+        connect(sc, &QShortcut::activated, this, [](){ if(slider && avifileinfo) slider->zoomIn(); });
+        sc = new QShortcut(QKeySequence(Qt::Key_Plus), this);
+        connect(sc, &QShortcut::activated, this, [](){ if(slider && avifileinfo) slider->zoomIn(); });
+        sc = new QShortcut(QKeySequence(Qt::Key_Minus), this);
+        connect(sc, &QShortcut::activated, this, [](){ if(slider && avifileinfo) slider->zoomOut(); });
+        sc = new QShortcut(QKeySequence(Qt::Key_Backslash), this);
+        connect(sc, &QShortcut::activated, this, [](){ if(slider) slider->zoomReset(); });
+    }
         
         connect( &dragTimer, SIGNAL(timeout()), this, SLOT(dragTimerTimeout()));
         connect( &busyTimer, SIGNAL(timeout()), this, SLOT(busyTimerTimeout()));
@@ -2892,9 +2911,18 @@ void setupMenus(void)
 double     UI_readScale( void )
 {
     double v;
-    if(!slider) v=0;
-    v= (double)(slider->value());
-    v/=ADM_SCALE_INCREMENT;
+    if(!slider) return 0;
+    uint64_t total=slider->getTotalDuration();
+    if(!total || !slider->isZoomed())
+    {
+        v= (double)(slider->value());
+        v/=ADM_SCALE_INCREMENT;
+        return v;
+    }
+    // Zoomed: the slider covers only part of the video
+    v=(double)slider->valueToTime(slider->value());
+    v*=100.;
+    v/=(double)total;
     return v;
 }
 void UI_setScale( double val )
@@ -2902,9 +2930,47 @@ void UI_setScale( double val )
     if(_upd_in_progres) return;
     _upd_in_progres++;
     bool old=slider->blockSignals(true);
-    slider->setValue( (int)(val * ADM_SCALE_INCREMENT));
+    uint64_t total=slider->getTotalDuration();
+    if(!total)
+    {
+        slider->setValue( (int)(val * ADM_SCALE_INCREMENT));
+    }else
+    {
+        // The core hands us a position quantized to 1/10000 of the duration.
+        // If it matches the exact time we just got from UI_setCurrentTime, use that.
+        double t=(val*(double)total)/100.;
+        double quantum=(double)total/10000.+1000.;
+        double diff=t-(double)navLastCurrentTime;
+        uint64_t when;
+        if(diff<0) diff=-diff;
+        if(diff<=quantum)
+            when=navLastCurrentTime;
+        else
+            when=(t<0)? 0 : (uint64_t)t;
+        // Don't move the zoomed window under the mouse while the user drags
+        slider->setCurrentTime(when, !slider->isSliderDown());
+        slider->setValue(slider->timeToValue(when));
+    }
     slider->blockSignals(old);
     _upd_in_progres--;
+}
+/**
+    \fn UI_updateTimelineZoomLabel
+    \brief Show the zoom factor and visible span next to the total time
+*/
+static void UI_updateTimelineZoomLabel(void)
+{
+    if(!slider || !QuiMainWindows) return;
+    QString text=navTotalTimeText;
+    if(slider->isZoomed())
+    {
+        uint32_t hh,mm,ss,ms;
+        char span[40];
+        ms2time((uint32_t)(slider->visibleLength()/1000),&hh,&mm,&ss,&ms);
+        snprintf(span,sizeof(span),"%02" PRIu32":%02" PRIu32":%02" PRIu32,hh,mm,ss);
+        text+=QString("  [zoom x%1, %2 visible]").arg(1<<slider->getZoomLevel()).arg(span);
+    }
+    WIDGET(totalTime)->setText(text);
 }
 
 //*******************************************
@@ -2999,7 +3065,7 @@ void UI_setCurrentTime(uint64_t curTime)
     ms2time(shorty,&hh,&mm,&ss,&ms);
       sprintf(text, "%02d:%02d:%02d.%03d", hh, mm, ss, ms);
     WIDGET(currentTime)->setText(text);
-
+    navLastCurrentTime=curTime;
 }
 
 /**
@@ -3014,8 +3080,9 @@ void UI_setTotalTime(uint64_t curTime)
 
     ms2time(shorty,&hh,&mm,&ss,&ms);
       sprintf(text, "/ %02d:%02d:%02d.%03d", hh, mm, ss, ms);
-    WIDGET(totalTime)->setText(text);
+    navTotalTimeText=QString(text);
     slider->setTotalDuration(curTime);
+    UI_updateTimelineZoomLabel();
 }
 /**
     \fn UI_setSegments
