@@ -17,6 +17,10 @@ if (EXISTS "${FFMPEG_ROOT_DIR}/${FFMPEG_SOURCE_ARCHIVE}")
 
 		execute_process(COMMAND ${CMAKE_COMMAND} -E rename "${FFMPEG_SOURCE_ARCHIVE_DIR}" "source"
 			WORKING_DIRECTORY "${FFMPEG_BASE_DIR}")
+		# Local fix: ffmpeg's top-level VERSION file shadows the C++ <version>
+		# header on case-insensitive file systems (macOS) with newer SDKs.
+		# ffmpeg falls back to its RELEASE file for the version string.
+		file(REMOVE "${FFMPEG_BASE_DIR}/source/VERSION")
 
 		set(FFMPEG_PERFORM_PATCH 1)
 		set(FFMPEG_PERFORM_BUILD 1)
