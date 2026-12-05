@@ -1,0 +1,36 @@
+name: Publish a build as a release
+
+# Copies the artifact of an already finished build run into a GitHub release,
+# so it can be downloaded without signing in. Edit RUN_ID to publish another run.
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ '.github/workflows/publish.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  RUN_ID: "47572702179"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Avidemux2.8-timeline-zoom
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+          path: out
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "build-$RUN_ID" out/* --repo "${{ github.repository }}" \
+            --title "Avidemux2.8 executable (timeline zoom + 5-keyframe skip), run $RUN_ID" \
+            --notes "Drop-in replacement for Avidemux_2.8.1.app/Contents/MacOS/Avidemux2.8 (build 220209, Intel, Qt 6.2.2). Built from commit ${{ github.sha }}."

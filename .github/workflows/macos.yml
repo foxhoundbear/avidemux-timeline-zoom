@@ -10,6 +10,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15-intel
@@ -91,3 +94,11 @@ jobs:
         with:
           name: Avidemux2.8-timeline-zoom
           path: out/
+
+      - name: Publish as a release (downloadable without signing in)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_id }}" out/* --repo "${{ github.repository }}" \
+            --title "Avidemux2.8 executable, run ${{ github.run_id }}" \
+            --notes "Drop-in replacement for Avidemux_2.8.1.app/Contents/MacOS/Avidemux2.8 (build 220209, Intel, Qt 6.2.2). Built from commit ${{ github.sha }}."
