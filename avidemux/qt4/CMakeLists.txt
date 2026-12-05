@@ -11,8 +11,7 @@ MESSAGE("#########################################")
 MESSAGE("Configure for Avidemux Qt Started")
 MESSAGE("#########################################")
 MESSAGE("")
-#fedora 
-ADD_DEFINITIONS("-std=c++11")
+#fedora: -std=c++11 is added below for Qt4/Qt5 only (Qt6 needs C++17)
 MESSAGE(STATUS "Checking for avidemux development files ..")
 
 IF(NOT FAKEROOT)
@@ -93,6 +92,8 @@ IF (${QT_EXTENSION} STREQUAL "qt6")
     SET(CMAKE_CXX_STANDARD 17)
     SET(CMAKE_CXX_STANDARD_REQUIRED ON)
     SET(CMAKE_CXX_EXTENSIONS OFF)
+ELSE (${QT_EXTENSION} STREQUAL "qt6")
+    ADD_DEFINITIONS("-std=c++11")
 ENDIF (${QT_EXTENSION} STREQUAL "qt6")
 
 
