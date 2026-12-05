@@ -7,7 +7,7 @@ the official build `220209_588c8f3e649`, with:
   Option+scroll over the timeline.
 - **5-keyframe skip**: Cmd+Up / Cmd+Down jump 5 keyframes (instead of 1 minute).
 
-GitHub Actions (`.github/workflows/build-macos.yml`) builds only the main
+GitHub Actions (`.github/workflows/macos.yml`) builds only the main
 executable against Qt 6.2.2 and rewrites its library paths so it drops into the
 official app as `Avidemux_2.8.1.app/Contents/MacOS/Avidemux2.8`.
 
