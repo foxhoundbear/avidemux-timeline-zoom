@@ -36,9 +36,22 @@ jobs:
           "$QTROOT/bin/qmake" -query QT_VERSION
 
       - name: Build core + Qt6 UI (no cli, no plugins)
+        env:
+          # CMake 4 refuses projects declaring cmake_minimum_required < 3.5
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: |
-          bash bootStrapOsx_Catalina.bash --enable-qt6 --without-cli --without-plugins --nopkg || {
-            echo "---- build logs ----"; for f in /tmp/logbuild*; do echo "== $f"; tail -80 "$f"; done; exit 1; }
+          cmake --version | head -1
+          set -o pipefail
+          bash bootStrapOsx_Catalina.bash --enable-qt6 --without-cli --without-plugins --nopkg 2>&1 | tee /tmp/bootstrap.log || {
+            # Publish log tails as annotations (readable without signing in)
+            for f in /tmp/bootstrap.log /tmp/logbuild*; do
+              [ -f "$f" ] || continue
+              msg=$(grep -v '^\s*$' "$f" | tail -40 | cut -c1-300 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')
+              echo "::error title=$(basename $f)::$msg"
+              errs=$(grep -n -i -E "error|fatal|not found|failed" "$f" | grep -v -E "^[0-9]+:(--|  -- ).*No" | head -25 | cut -c1-300 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')
+              [ -n "$errs" ] && echo "::error title=errors in $(basename $f)::$errs"
+            done
+            exit 1; }
 
       - name: Collect and fix up the executable
         run: |
