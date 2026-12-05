@@ -9,6 +9,14 @@ MACRO(checkSqlite3)
         MESSAGE(STATUS "********************")
 
         PKG_CHECK_MODULES(SQLITE3 REQUIRED sqlite3)
+        # Local fix: newer macOS SDKs ship a sqlite3.pc whose includedir is the
+        # SDK's usr/include. Passing that as -I puts the C headers ahead of
+        # libc++'s wrappers and breaks every C++ file. The compiler searches the
+        # SDK include dir anyway, so drop it.
+        IF (SQLITE3_INCLUDEDIR MATCHES "/usr/include/?$")
+            MESSAGE(STATUS "Ignoring system sqlite3 include dir ${SQLITE3_INCLUDEDIR}")
+            SET(SQLITE3_INCLUDEDIR "")
+        ENDIF ()
         PRINT_LIBRARY_INFO("Sqlite3" SQLITE3_FOUND "${SQLITE3_INCLUDEDIR}" "${SQLITE3_LDFLAGS}")
 
 #       IF (SQLITE3_FOUND)
