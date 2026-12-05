@@ -56,7 +56,16 @@ jobs:
       - name: Collect and fix up the executable
         run: |
           mkdir -p out
-          EXE=$(find buildQt6 -name 'avidemux3_qt6' -type f -perm -u+x | head -1)
+          echo "---- candidates ----"
+          find buildQt6 Avidemux*.app \( -iname 'avidemux3*' -o -iname 'Avidemux2*' \) -print 2>/dev/null | head -40
+          EXE=""
+          for f in $(find buildQt6 Avidemux*.app \( -iname 'avidemux3_qt6*' -o -name 'Avidemux2.8' \) -type f 2>/dev/null); do
+            if file "$f" | grep -q "Mach-O 64-bit executable"; then EXE="$f"; break; fi
+          done
+          if [ -z "$EXE" ]; then
+            echo "::error title=no executable::$(find buildQt6 -type f -perm +111 2>/dev/null | xargs file 2>/dev/null | grep 'Mach-O 64-bit executable' | head -20 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')"
+            exit 1
+          fi
           echo "Built: $EXE"
           cp "$EXE" out/Avidemux2.8
           chmod u+w out/Avidemux2.8
