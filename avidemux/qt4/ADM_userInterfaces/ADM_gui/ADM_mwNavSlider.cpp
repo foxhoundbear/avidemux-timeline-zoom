@@ -178,6 +178,7 @@ void ADM_mwNavSlider::setCurrentTime(uint64_t t, bool allowPan)
     {
         centerOn(t);
         update();
+        emit zoomChanged(); // visible range moved: refresh the range label
     }
 }
 /**

@@ -2964,11 +2964,17 @@ static void UI_updateTimelineZoomLabel(void)
     QString text=navTotalTimeText;
     if(slider->isZoomed())
     {
+        // Show which part of the video the timeline currently covers
         uint32_t hh,mm,ss,ms;
-        char span[40];
-        ms2time((uint32_t)(slider->visibleLength()/1000),&hh,&mm,&ss,&ms);
-        snprintf(span,sizeof(span),"%02" PRIu32":%02" PRIu32":%02" PRIu32,hh,mm,ss);
-        text+=QString("  [zoom x%1, %2 visible]").arg(1<<slider->getZoomLevel()).arg(span);
+        char from[40],to[40];
+        uint64_t start=slider->visibleStart();
+        uint64_t end=start+slider->visibleLength();
+        if(end>slider->getTotalDuration()) end=slider->getTotalDuration();
+        ms2time((uint32_t)(start/1000),&hh,&mm,&ss,&ms);
+        snprintf(from,sizeof(from),"%02" PRIu32":%02" PRIu32":%02" PRIu32,hh,mm,ss);
+        ms2time((uint32_t)(end/1000),&hh,&mm,&ss,&ms);
+        snprintf(to,sizeof(to),"%02" PRIu32":%02" PRIu32":%02" PRIu32,hh,mm,ss);
+        text+=QString("  [zoom x%1: %2 \u2013 %3]").arg(1<<slider->getZoomLevel()).arg(from).arg(to);
     }
     WIDGET(totalTime)->setText(text);
 }
