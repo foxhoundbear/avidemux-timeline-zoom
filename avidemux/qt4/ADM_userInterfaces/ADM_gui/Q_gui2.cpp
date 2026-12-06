@@ -3072,6 +3072,10 @@ void UI_setCurrentTime(uint64_t curTime)
       sprintf(text, "%02d:%02d:%02d.%03d", hh, mm, ss, ms);
     WIDGET(currentTime)->setText(text);
     navLastCurrentTime=curTime;
+    // Keep the zoomed timeline in step with the real playhead: some seeks
+    // (dragging, scrubbing) update only the time display, not the slider.
+    if(slider)
+        slider->syncPlayhead(curTime, slider->isSliderDown());
 }
 
 /**

@@ -182,6 +182,27 @@ void ADM_mwNavSlider::setCurrentTime(uint64_t t, bool allowPan)
     }
 }
 /**
+    \fn syncPlayhead
+    \brief Called with the exact playhead time whenever the time display changes.
+           Records it (zoom centres on it), and when zoomed and the user isn't
+           holding the thumb, pages the view if needed and moves the thumb there.
+*/
+void ADM_mwNavSlider::syncPlayhead(uint64_t t, bool userDragging)
+{
+    currentTime = t;
+    if (!zoomLevel || !totalDuration || userDragging)
+        return;
+    if (t < viewStart || t > viewStart + viewLength)
+    {
+        centerOn(t);
+        update();
+        emit zoomChanged();
+    }
+    bool old = blockSignals(true);
+    setValue(timeToValue(t));
+    blockSignals(old);
+}
+/**
     \fn paintEvent
 */
 void ADM_mwNavSlider::paintEvent(QPaintEvent *event)

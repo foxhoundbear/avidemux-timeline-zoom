@@ -60,6 +60,7 @@ public:
     uint64_t valueToTime(int value) const;
     int      timeToValue(uint64_t t) const;
     void     setCurrentTime(uint64_t t, bool allowPan);
+    void     syncPlayhead(uint64_t t, bool userDragging);
     uint64_t getCurrentTime(void) const { return currentTime; }
     void     zoomIn(void);
     void     zoomOut(void);
